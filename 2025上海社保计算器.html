@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>上海养老金及投资回报计算器 (2025深度拆解版)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f0f4f8; }
+        .input-card { transition: all 0.3s ease; }
+        .highlight-val { color: #2563eb; font-weight: 600; font-family: monospace; }
+        /* Custom Checkbox */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #68D391;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #68D391;
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <div class="max-w-6xl mx-auto p-3 md:p-6">
+        
+        <!-- Header -->
+        <header class="mb-6 text-center">
+            <h1 class="text-2xl md:text-3xl font-extrabold text-slate-800 mb-2">上海养老金精算器 <span class="text-xs bg-indigo-100 text-indigo-700 px-2 py-1 rounded ml-2 align-middle">2025深度拆解版</span></h1>
+            <p class="text-slate-500 text-sm">支持选择"延迟退休"或"原年龄退休" · 精确到月 · 医保拆解</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Column: Inputs (4 cols) -->
+            <div class="lg:col-span-4 space-y-4">
+                
+                <!-- Card 1: Personal Info (With Delay Logic) -->
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-20 h-20 bg-blue-50 rounded-bl-full -mr-4 -mt-4"></div>
+                    <h2 class="font-bold text-base mb-4 flex items-center text-slate-700 z-10 relative">
+                        <i class="fas fa-user-clock mr-2 text-blue-600"></i> 退休时间设定
+                    </h2>
+                    
+                    <div class="space-y-3 relative z-10">
+                        <!-- Gender/Type -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">人员类型</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button onclick="setPersonType('male')" id="btn-male" class="py-2 text-xs rounded border transition font-medium text-center">男性<br><span class="text-[10px] scale-90">原60岁</span></button>
+                                <button onclick="setPersonType('female_cadre')" id="btn-fc" class="py-2 text-xs rounded border transition font-medium text-center">女干部/灵<br><span class="text-[10px] scale-90">原55岁</span></button>
+                                <button onclick="setPersonType('female_worker')" id="btn-fw" class="py-2 text-xs rounded border transition font-medium text-center">女工人<br><span class="text-[10px] scale-90">原50岁</span></button>
+                            </div>
+                        </div>
+
+                        <!-- Birth Date -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">出生年份</label>
+                                <select id="birthYear" onchange="updateRetirementLogic()" class="w-full p-2 border border-slate-300 rounded text-sm bg-white focus:border-blue-500 outline-none">
+                                    <!-- Populated by JS -->
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">出生月份</label>
+                                <select id="birthMonth" onchange="updateRetirementLogic()" class="w-full p-2 border border-slate-300 rounded text-sm bg-white focus:border-blue-500 outline-none">
+                                    <option value="1">1月</option><option value="2">2月</option><option value="3">3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12">12月</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Elastic Retirement Toggle -->
+                        <div class="bg-yellow-50 border border-yellow-200 rounded p-3 mt-2">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-bold text-yellow-800">退休策略选择</span>
+                                <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                                    <input type="checkbox" name="toggle" id="earlyRetireToggle" onchange="updateRetirementLogic()" class="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer border-gray-300 transition-all duration-200"/>
+                                    <label for="earlyRetireToggle" class="toggle-label block overflow-hidden h-5 rounded-full bg-gray-300 cursor-pointer"></label>
+                                </div>
+                            </div>
+                            
+                            <div class="text-xs text-slate-600" id="retireStrategyText">
+                                <!-- Dynamic Text -->
+                            </div>
+                        </div>
+
+                        <!-- Calculated Results -->
+                        <div class="flex justify-between items-center text-xs text-slate-500 px-1">
+                             <span>最终退休年龄: <span id="finalRetireAge" class="font-bold text-blue-600 text-sm">--</span></span>
+                             <span>时间: <span id="finalRetireDate" class="font-bold text-blue-600">--</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Payment Plan -->
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <h2 class="font-bold text-base mb-4 flex items-center text-slate-700"><i class="fas fa-coins mr-2 text-green-600"></i> 缴费参数</h2>
+                    
+                    <div class="space-y-4">
+                        <!-- Group 1: History -->
+                        <div class="p-3 bg-slate-50 rounded border border-slate-100">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase mb-2">历史缴费情况</h3>
+                            <div class="mb-3">
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">已累计缴费</label>
+                                <div class="flex items-center space-x-2">
+                                    <div class="relative flex-1">
+                                        <input type="number" id="paidYears" value="15" onchange="calculate()" class="w-full p-2 border border-slate-300 rounded focus:border-blue-500 outline-none text-sm pr-8">
+                                        <span class="absolute right-2 top-2 text-xs text-slate-400">年</span>
+                                    </div>
+                                    <div class="relative w-24">
+                                        <input type="number" id="paidMonths" value="0" min="0" max="11" onchange="calculate()" class="w-full p-2 border border-slate-300 rounded focus:border-blue-500 outline-none text-sm pr-8">
+                                        <span class="absolute right-2 top-2 text-xs text-slate-400">月</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1 flex items-center justify-between">
+                                    <span>历史平均缴费指数</span>
+                                    <span class="text-[10px] bg-slate-200 px-1 rounded text-slate-500">不含未来</span>
+                                </label>
+                                <input type="number" id="avgIndex" value="1.0" step="0.1" min="0.6" max="3.0" onchange="calculate()" class="w-full p-2 border border-purple-300 bg-purple-50 rounded focus:border-purple-500 outline-none text-sm font-bold text-purple-800">
+                                <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                                    <span class="cursor-pointer hover:text-purple-600 underline" onclick="setAvgIndex(0.6)">0.6 (最低)</span>
+                                    <span class="cursor-pointer hover:text-purple-600 underline" onclick="setAvgIndex(1.0)">1.0 (平均)</span>
+                                    <span class="cursor-pointer hover:text-purple-600 underline" onclick="setAvgIndex(3.0)">3.0 (封顶)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Group 2: Future Plan -->
+                        <div class="p-3 bg-green-50 rounded border border-green-100">
+                            <h3 class="text-xs font-bold text-green-700 uppercase mb-2">未来缴费计划</h3>
+                            
+                            <div class="mb-3">
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">未来缴费基数 (元)</label>
+                                <input type="number" id="wageBase" value="12434" onchange="calculate()" class="w-full p-2 border border-green-300 rounded focus:border-green-500 outline-none text-sm font-bold text-slate-700">
+                                <div class="flex justify-between text-[10px] text-slate-400 mt-1 mb-1">
+                                    <span class="cursor-pointer hover:text-blue-600 underline" onclick="setWage(7460)">最低 7460</span>
+                                    <span class="cursor-pointer hover:text-blue-600 underline" onclick="setWage(12434)">社平 12434</span>
+                                    <span class="cursor-pointer hover:text-blue-600 underline" onclick="setWage(37302)">封顶 37302</span>
+                                </div>
+                                <div class="flex items-center justify-between text-[10px] mt-1">
+                                    <span class="text-slate-500">对应未来指数:</span>
+                                    <span id="futureIndexDisplay" class="font-bold text-green-700 bg-white px-1 rounded border border-green-200">1.00</span>
+                                </div>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">计划再缴费</label>
+                                <div class="flex items-center space-x-2">
+                                    <div class="relative flex-1">
+                                        <input type="number" id="futureYears" value="0" onchange="calculate()" class="w-full p-2 border border-green-300 bg-white rounded focus:border-green-500 outline-none text-sm font-bold text-green-800 pr-8">
+                                        <span class="absolute right-2 top-2 text-xs text-green-600">年</span>
+                                    </div>
+                                    <div class="relative w-24">
+                                        <input type="number" id="futureMonths" value="0" min="0" max="11" onchange="calculate()" class="w-full p-2 border border-green-300 bg-white rounded focus:border-green-500 outline-none text-sm font-bold text-green-800 pr-8">
+                                        <span class="absolute right-2 top-2 text-xs text-green-600">月</span>
+                                    </div>
+                                </div>
+                                <div class="text-[10px] text-slate-400 mt-1 text-right">
+                                    距离退休剩 <span id="maxYearsDisplay">0</span> 年 <span id="maxMonthsDisplay">0</span> 个月
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">当前账户余额 (元)</label>
+                            <input type="number" id="currentBalance" value="50000" onchange="calculate()" class="w-full p-2 border border-slate-300 rounded focus:border-blue-500 outline-none text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">参保身份</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="setPayMode('employee')" id="btn-pay-emp" class="py-2 text-xs rounded border transition font-medium">企业职工</button>
+                                <button onclick="setPayMode('flex')" id="btn-pay-flex" class="py-2 text-xs rounded border transition font-medium">灵活就业</button>
+                            </div>
+                            <div class="mt-2 flex items-center">
+                                <input type="checkbox" id="includeMedical" class="mr-2" checked onchange="calculate()">
+                                <label for="includeMedical" class="text-xs text-slate-500">计算投入时包含医保费用</label>
+                            </div>
+                        </div>
+
+                        <button onclick="calculate()" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow-lg shadow-blue-200/50 transition transform active:scale-95 text-sm flex items-center justify-center">
+                            <i class="fas fa-calculator mr-2"></i> 立即计算
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Results (8 cols) -->
+            <div class="lg:col-span-8 space-y-5">
+                
+                <!-- Result Hero -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Main Pension Display -->
+                    <div class="bg-gradient-to-br from-slate-700 to-slate-800 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden group">
+                        <div class="absolute right-0 top-0 w-32 h-32 bg-white/5 rounded-full -mr-10 -mt-10"></div>
+                        <h3 class="text-slate-300 text-xs font-medium uppercase tracking-wider mb-2">退休后预计月领</h3>
+                        <div class="flex items-baseline">
+                            <span class="text-2xl font-bold">¥</span>
+                            <span class="text-5xl font-extrabold mx-1 tracking-tight text-white" id="resTotalPension">0</span>
+                        </div>
+                        
+                        <div class="mt-6 pt-4 border-t border-white/10 grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-[10px] text-slate-400 uppercase">基础养老金</p>
+                                <p class="text-lg font-bold">¥ <span id="resBasic">0</span></p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] text-slate-400 uppercase">个人账户养老金</p>
+                                <p class="text-lg font-bold">¥ <span id="resPersonal">0</span></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cost & ROI -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-slate-500 text-xs font-bold uppercase tracking-wider mb-3 flex items-center">
+                                <i class="fas fa-wallet mr-1 text-orange-500"></i> 未来投入明细与回本
+                            </h3>
+                            
+                            <!-- Detailed Cost Breakdown -->
+                            <div class="space-y-3 mb-4">
+                                <div class="flex items-baseline justify-between border-b border-dashed border-slate-200 pb-1">
+                                    <span class="text-xs text-slate-600">未来总投入 (现金流)</span>
+                                    <span class="text-2xl font-bold text-slate-800">¥<span id="resTotalCost">0</span></span>
+                                </div>
+                                
+                                <!-- Pension Personal (Good) -->
+                                <div class="flex items-center justify-between text-xs">
+                                    <div class="flex items-center">
+                                        <div class="w-2 h-2 rounded-full bg-green-500 mr-2"></div>
+                                        <span class="text-slate-600">养老个账 (存给自己)</span>
+                                    </div>
+                                    <span class="font-bold text-green-600">¥<span id="resCostPersonal">0</span></span>
+                                </div>
+                                
+                                <!-- Pension Pool (Tax-like) -->
+                                <div class="flex items-center justify-between text-xs">
+                                    <div class="flex items-center">
+                                        <div class="w-2 h-2 rounded-full bg-blue-500 mr-2"></div>
+                                        <span class="text-slate-600">养老统筹 (贡献社会)</span>
+                                    </div>
+                                    <span class="font-bold text-blue-600">¥<span id="resCostPool">0</span></span>
+                                </div>
+
+                                <!-- Medical Personal (Good) -->
+                                <div class="flex items-center justify-between text-xs">
+                                    <div class="flex items-center">
+                                        <div class="w-2 h-2 rounded-full bg-teal-400 mr-2"></div>
+                                        <span class="text-slate-600">医保个账 (看病买药)</span>
+                                    </div>
+                                    <span class="font-bold text-teal-600">¥<span id="resCostMedPersonal">0</span></span>
+                                </div>
+
+                                <!-- Medical Pool (Tax-like) -->
+                                <div class="flex items-center justify-between text-xs">
+                                    <div class="flex items-center">
+                                        <div class="w-2 h-2 rounded-full bg-red-400 mr-2"></div>
+                                        <span class="text-slate-600">医保统筹 (报销资格)</span>
+                                    </div>
+                                    <span class="font-bold text-red-500">¥<span id="resCostMedPool">0</span></span>
+                                </div>
+                            </div>
+
+                            <div class="w-full bg-gray-100 rounded-full h-1.5 flex overflow-hidden">
+                                <div class="bg-green-500 h-1.5" id="barPersonal" style="width: 20%" title="养老个账"></div>
+                                <div class="bg-blue-500 h-1.5" id="barPool" style="width: 30%" title="养老统筹"></div>
+                                <div class="bg-teal-400 h-1.5" id="barMedPersonal" style="width: 10%" title="医保个账"></div>
+                                <div class="bg-red-400 h-1.5" id="barMedPool" style="width: 40%" title="医保统筹"></div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+                            <!-- Overall ROI -->
+                            <div class="p-3 bg-green-50 rounded-lg border border-green-100">
+                                 <div class="flex justify-between items-center mb-1">
+                                     <span class="text-xs font-bold text-slate-700">整体月增额 <span class="text-[10px] font-normal text-slate-500">(指数<span id="resFutureIndex">1.0</span>)</span></span>
+                                     <span class="text-xs font-bold text-green-600">+¥<span id="resMarginalIncrease">0</span></span>
+                                 </div>
+                                 <div class="flex justify-between items-center">
+                                     <span class="text-xs font-bold text-slate-700">整体回本</span>
+                                     <span class="text-xs font-bold text-green-700"><span id="resMarginalRoiYears">0</span> 年</span>
+                                 </div>
+                            </div>
+                            
+                            <!-- Pooled ROI (New) -->
+                            <div class="p-3 bg-blue-50 rounded-lg border border-blue-100">
+                                 <div class="flex justify-between items-center mb-1">
+                                     <span class="text-xs font-bold text-slate-700">统筹部分收益 <span class="text-[10px] font-normal text-slate-500">(仅基础养老金)</span></span>
+                                     <span class="text-xs font-bold text-blue-600">+¥<span id="resBasicIncrease">0</span></span>
+                                 </div>
+                                 <div class="flex justify-between items-center">
+                                     <span class="text-xs font-bold text-slate-700">统筹回本</span>
+                                     <span class="text-xs font-bold text-blue-700"><span id="resPooledRoiYears">0</span> 年</span>
+                                 </div>
+                                 <div class="text-[9px] text-blue-400 mt-1 text-right">* 统筹投入 ÷ 基础养老增额</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detailed Formulas (Dynamic) -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                        <h3 class="font-bold text-slate-700 text-sm"><i class="fas fa-square-root-alt mr-2"></i>逻辑还原 (2025参数)</h3>
+                    </div>
+                    
+                    <div class="p-5 text-sm space-y-6">
+                        
+                        <!-- Retirement Logic Explanation -->
+                        <div class="bg-blue-50 p-3 rounded border border-blue-100 text-xs text-blue-800">
+                            <strong>退休年龄判定：</strong>
+                            您的原法定退休年龄为 <span id="f_orig_age" class="font-bold">60</span> 岁。
+                            根据2025新政，您的延迟法定退休年龄为 <span id="f_new_age" class="font-bold">--</span> 岁。
+                            您选择了 <span id="f_choice" class="font-bold underline">--</span>，
+                            计发月数采用 <span id="f_divisor" class="font-bold">--</span> (插值计算)。
+                        </div>
+
+                        <!-- Index Calculation Explanation (NEW) -->
+                        <div class="bg-purple-50 p-3 rounded border border-purple-100 text-xs text-purple-900">
+                            <strong>指数加权计算：</strong>
+                            <div class="mt-1 font-mono">
+                                最终指数 = (历史指数×历史年限 + 未来指数×未来年限) ÷ 总年限
+                            </div>
+                            <div class="mt-1">
+                                = (<span id="f_hist_idx" class="font-bold">1.0</span> × <span id="f_hist_yrs" class="font-bold">15</span> + 
+                                <span id="f_fut_idx" class="font-bold">1.0</span> × <span id="f_fut_yrs" class="font-bold">0</span>) ÷ 
+                                <span id="f_total_yrs_denom" class="font-bold">15</span>
+                            </div>
+                            <div class="mt-1 font-bold text-purple-700">
+                                = <span id="f_final_idx">1.0000</span>
+                            </div>
+                        </div>
+
+                        <!-- Formula 1: Basic Pension -->
+                        <div>
+                            <h4 class="font-bold text-slate-800 mb-2 border-l-4 border-slate-500 pl-2">1. 基础养老金</h4>
+                            <div class="font-mono bg-slate-50 p-3 rounded border border-slate-200 text-xs text-slate-600 overflow-x-auto">
+                                $$ (12434 + 12434 \times 最终指数) \div 2 \times 总年限 \times 1\% $$
+                                <div class="mt-2 text-slate-800">
+                                    = (12434 + 12434 × <span class="highlight-val" id="f_index">1.00</span>) ÷ 2 × <span class="highlight-val" id="f_total_years">00.00</span> × 1%
+                                </div>
+                                <div class="mt-1 font-bold text-slate-700 text-sm">
+                                    = ¥ <span id="f_basic_res">0.00</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Formula 2: Personal Account -->
+                        <div>
+                            <h4 class="font-bold text-slate-800 mb-2 border-l-4 border-slate-500 pl-2">2. 个人账户养老金</h4>
+                            <div class="font-mono bg-slate-50 p-3 rounded border border-slate-200 text-xs text-slate-600 overflow-x-auto">
+                                $$ (当前余额 + 未来缴费积累) \div 计发月数 $$
+                                <div class="mt-2 text-slate-800">
+                                    = (<span class="highlight-val" id="f_balance_now">0</span> + <span class="highlight-val" id="f_balance_future">0</span>) ÷ <span class="highlight-val" id="f_divisor_val">139</span>
+                                </div>
+                                <div class="mt-1 font-bold text-slate-700 text-sm">
+                                    = ¥ <span id="f_personal_res">0.00</span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- Constants ---
+    const SOC_AVG_WAGE = 12434; // Shanghai 2024
+    const CURRENT_YEAR = 2025;
+    const CURRENT_MONTH = 12; 
+
+    // Divisor Table for Interpolation
+    const DIVISOR_TABLE = {
+        40: 233, 41: 230, 42: 226, 43: 223, 44: 220, 45: 216, 46: 212, 47: 208, 48: 204, 49: 199,
+        50: 195, 51: 190, 52: 185, 53: 180, 54: 175, 55: 170, 56: 164, 57: 158, 58: 152, 59: 145,
+        60: 139, 61: 132, 62: 125, 63: 117, 64: 109, 65: 101, 66: 93
+    };
+
+    let personType = 'male'; 
+    let payMode = 'employee';
+    let maxWaitingMonths = 0; 
+
+    function init() {
+        const yearSel = document.getElementById('birthYear');
+        for (let y = 1960; y <= 2005; y++) {
+            let opt = document.createElement('option');
+            opt.value = y;
+            opt.text = y + '年';
+            if (y === 1980) opt.selected = true;
+            yearSel.add(opt);
+        }
+        
+        setPersonType('male');
+        setPayMode('employee');
+        updateRetirementLogic();
+    }
+
+    function setPersonType(type) {
+        personType = type;
+        ['male', 'fc', 'fw'].forEach(k => {
+            const btn = document.getElementById('btn-'+k);
+            let active = (type === (k === 'male' ? 'male' : (k === 'fc' ? 'female_cadre' : 'female_worker')));
+            btn.className = active 
+                ? "py-2 text-xs rounded border border-blue-600 bg-blue-50 text-blue-700 font-bold transition shadow-sm ring-1 ring-blue-200"
+                : "py-2 text-xs rounded border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 transition";
+        });
+        updateRetirementLogic();
+    }
+
+    function setPayMode(mode) {
+        payMode = mode;
+        const btnEmp = document.getElementById('btn-pay-emp');
+        const btnFlex = document.getElementById('btn-pay-flex');
+        
+        if (mode === 'employee') {
+            btnEmp.className = "py-2 text-xs rounded border border-blue-600 bg-blue-50 text-blue-700 font-bold transition shadow-sm";
+            btnFlex.className = "py-2 text-xs rounded border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 transition";
+        } else {
+            btnFlex.className = "py-2 text-xs rounded border border-blue-600 bg-blue-50 text-blue-700 font-bold transition shadow-sm";
+            btnEmp.className = "py-2 text-xs rounded border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 transition";
+        }
+        calculate();
+    }
+
+    function setWage(val) {
+        document.getElementById('wageBase').value = val;
+        calculate();
+    }
+    
+    function setAvgIndex(val) {
+        document.getElementById('avgIndex').value = val;
+        calculate();
+    }
+
+    function getStatutoryRetireAge(birthYear, birthMonth, type) {
+        let origAge = 60;
+        if (type === 'female_cadre') origAge = 55;
+        if (type === 'female_worker') origAge = 50;
+
+        let origRetireYear = birthYear + origAge;
+        let origRetireMonth = birthMonth;
+        let origRetireMonthsAbs = origRetireYear * 12 + origRetireMonth;
+        let policyStartMonthsAbs = 2025 * 12 + 1;
+
+        if (origRetireMonthsAbs < policyStartMonthsAbs) {
+            return { age: origAge, dateStr: `${origRetireYear}年${origRetireMonth}月`, monthsAbs: origRetireMonthsAbs, origAge: origAge };
+        }
+
+        let monthsPassed = origRetireMonthsAbs - policyStartMonthsAbs + 1;
+        let step = (type === 'female_worker') ? 2 : 4;
+        let maxDelay = (type === 'female_worker') ? 60 : 36;
+        
+        let delay = Math.ceil(monthsPassed / step);
+        if (delay > maxDelay) delay = maxDelay;
+
+        let newRetireMonthsAbs = origRetireMonthsAbs + delay;
+        let newRetireYear = Math.floor((newRetireMonthsAbs - 1) / 12);
+        let newRetireMonth = (newRetireMonthsAbs - 1) % 12 + 1;
+        let exactAge = (newRetireMonthsAbs - (birthYear * 12 + birthMonth)) / 12;
+
+        return { 
+            age: exactAge, 
+            dateStr: `${newRetireYear}年${newRetireMonth}月`, 
+            monthsAbs: newRetireMonthsAbs,
+            origAge: origAge
+        };
+    }
+
+    function updateRetirementLogic() {
+        const by = parseInt(document.getElementById('birthYear').value);
+        const bm = parseInt(document.getElementById('birthMonth').value);
+        const isEarly = document.getElementById('earlyRetireToggle').checked;
+        
+        const statParams = getStatutoryRetireAge(by, bm, personType);
+        const strategyDiv = document.getElementById('retireStrategyText');
+        
+        let finalAge, finalDateStr;
+
+        if (isEarly) {
+            strategyDiv.innerHTML = `已选择：<span class="text-green-700 font-bold">按原法定年龄退休</span>。<br>您的法定延迟退休年龄本应为 ${statParams.age.toFixed(2)} 岁，但您选择按 ${statParams.origAge} 岁办理弹性退休。`;
+            finalAge = statParams.origAge;
+            finalDateStr = `${by + statParams.origAge}年${bm}月`;
+        } else {
+            strategyDiv.innerHTML = `已选择：<span class="text-blue-700 font-bold">按法定延迟年龄退休</span>。<br>相比原定退休时间延迟了 <span class="font-bold">${((statParams.age - statParams.origAge)*12).toFixed(0)}</span> 个月。`;
+            finalAge = statParams.age;
+            finalDateStr = statParams.dateStr;
+        }
+
+        document.getElementById('finalRetireAge').innerText = finalAge.toFixed(2) + "岁";
+        document.getElementById('finalRetireDate').innerText = finalDateStr;
+
+        const nowMonthsAbs = CURRENT_YEAR * 12 + CURRENT_MONTH;
+        const retireMonthsAbs = (by * 12 + bm) + (finalAge * 12);
+        let monthsWait = retireMonthsAbs - nowMonthsAbs;
+        if (monthsWait < 0) monthsWait = 0;
+        maxWaitingMonths = monthsWait;
+
+        document.getElementById('maxYearsDisplay').innerText = Math.floor(maxWaitingMonths / 12);
+        document.getElementById('maxMonthsDisplay').innerText = maxWaitingMonths % 12;
+        
+        // Auto set logic? Maybe only if input is 0
+        let currentInputY = parseFloat(document.getElementById('futureYears').value);
+        let currentInputM = parseFloat(document.getElementById('futureMonths').value);
+        
+        if ((currentInputY * 12 + currentInputM) > maxWaitingMonths) {
+             document.getElementById('futureYears').value = Math.floor(maxWaitingMonths / 12);
+             document.getElementById('futureMonths').value = maxWaitingMonths % 12;
+        } else if (currentInputY === 0 && currentInputM === 0) {
+             document.getElementById('futureYears').value = Math.floor(maxWaitingMonths / 12);
+             document.getElementById('futureMonths').value = maxWaitingMonths % 12;
+        }
+
+        calculate(finalAge);
+    }
+
+    function getDivisor(age) {
+        const floorAge = Math.floor(age);
+        const fraction = age - floorAge;
+        const val1 = DIVISOR_TABLE[floorAge] || 139;
+        const val2 = DIVISOR_TABLE[floorAge+1] || 132;
+        return val1 - (val1 - val2) * fraction;
+    }
+
+    function calculate(forcedAge) {
+        let finalAge;
+        if (forcedAge) {
+            finalAge = forcedAge;
+        } else {
+            finalAge = parseFloat(document.getElementById('finalRetireAge').innerText);
+        }
+
+        const paidYearsInput = parseFloat(document.getElementById('paidYears').value) || 0;
+        const paidMonthsInput = parseFloat(document.getElementById('paidMonths').value) || 0;
+        const paidYearsNow = paidYearsInput + (paidMonthsInput / 12);
+
+        const wageBase = parseFloat(document.getElementById('wageBase').value);
+        const currentBalance = parseFloat(document.getElementById('currentBalance').value);
+        const includeMedical = document.getElementById('includeMedical').checked;
+        const avgIndexInput = parseFloat(document.getElementById('avgIndex').value); // History Index
+        
+        let futurePayYearsInput = parseFloat(document.getElementById('futureYears').value) || 0;
+        let futurePayMonthsInput = parseFloat(document.getElementById('futureMonths').value) || 0;
+        let futurePayTotalMonths = futurePayYearsInput * 12 + futurePayMonthsInput;
+        
+        // Clamp
+        if (futurePayTotalMonths > maxWaitingMonths) {
+            futurePayTotalMonths = maxWaitingMonths;
+        }
+        
+        const calcPayYears = futurePayTotalMonths / 12;
+
+        // --- 1. Cost Breakdown Logic ---
+        // Pension Rates
+        let pensionRateSelf = (payMode === 'flex') ? 0.20 : 0.08;
+        // Medical Rates
+        let medicalRateSelf = (payMode === 'flex') ? (includeMedical ? 0.10 : 0) : (includeMedical ? 0.02 : 0);
+        
+        // Cost Amount Calculation (Per Month)
+        const monthlyPensionCost = wageBase * pensionRateSelf;
+        const monthlyMedicalCost = wageBase * medicalRateSelf;
+        
+        // Pension Split
+        const monthlyPensionPersonal = wageBase * 0.08;
+        const monthlyPensionPool = monthlyPensionCost - monthlyPensionPersonal; 
+
+        // Medical Split (Simplified Estimation)
+        // Employee: 2% payment goes fully to Personal (Asset). Pool cost is 0 (Company pays).
+        // Flex: 10% payment. ~2% goes to Personal (Asset). ~8% goes to Pool (Consumption).
+        let monthlyMedPersonal, monthlyMedPool;
+        if (payMode === 'employee') {
+            monthlyMedPersonal = monthlyMedicalCost; // All 2% is personal asset
+            monthlyMedPool = 0; // Employer pays pool
+        } else {
+            // Flex: Total 10%
+            // Estimate Personal Account credit ~2% (Standard approximation)
+            monthlyMedPersonal = wageBase * 0.02; 
+            if (!includeMedical) monthlyMedPersonal = 0;
+            monthlyMedPool = monthlyMedicalCost - monthlyMedPersonal;
+            if (monthlyMedPool < 0) monthlyMedPool = 0;
+        }
+
+        // Totals for Future Years
+        const totalMonths = futurePayTotalMonths; // Integers
+        const totalFutureCost = (monthlyPensionCost + monthlyMedicalCost) * totalMonths;
+        const totalCostPersonal = monthlyPensionPersonal * totalMonths;
+        const totalCostPool = monthlyPensionPool * totalMonths;
+        const totalCostMedPersonal = monthlyMedPersonal * totalMonths;
+        const totalCostMedPool = monthlyMedPool * totalMonths;
+
+        // --- 2. Future Index Calc ---
+        const futureIndexRaw = wageBase / SOC_AVG_WAGE;
+        const futureIndex = Math.max(0.6, Math.min(3.0, futureIndexRaw));
+        if (document.getElementById('futureIndexDisplay')) {
+            document.getElementById('futureIndexDisplay').innerText = futureIndex.toFixed(2);
+        }
+
+        // --- 3. Weighted Average Index Calc ---
+        const totalYears = paidYearsNow + calcPayYears;
+        let weightedIndex = avgIndexInput;
+        
+        if (totalYears > 0) {
+            const totalScore = (avgIndexInput * paidYearsNow) + (futureIndex * calcPayYears);
+            weightedIndex = totalScore / totalYears;
+        }
+
+        // --- 4. Basic Pension ---
+        const basicPension = (SOC_AVG_WAGE * (1 + weightedIndex)) / 2 * totalYears * 0.01;
+
+        // --- 5. Personal Account ---
+        const futureCredit = totalCostPersonal; 
+        const totalAccount = currentBalance + futureCredit;
+        const divisor = getDivisor(finalAge);
+        const personalPension = totalAccount / divisor;
+
+        const totalPension = basicPension + personalPension;
+
+        // --- 6. Marginal Analysis ---
+        const deltaBasic = (SOC_AVG_WAGE * (1 + futureIndex)) / 2 * (1/12) * 0.01;
+        const deltaPersonal = (wageBase * 0.08) / divisor;
+        const marginalIncrease = deltaBasic + deltaPersonal;
+        const monthlyTotalCost = monthlyPensionCost + monthlyMedicalCost;
+        const marginalRoiMonths = (marginalIncrease > 0) ? monthlyTotalCost / marginalIncrease : 0;
+
+        // --- 7. Pooled ROI Analysis ---
+        // Cost: Monthly Pooled Cost (Pension Pool + Medical Pool)
+        const monthlyPooledCost = monthlyPensionPool + monthlyMedPool;
+        // Gain: Increase in Basic Pension (deltaBasic)
+        // Note: Basic Pension is the benefit derived from the "Pool".
+        const pooledRoiMonths = (deltaBasic > 0) ? monthlyPooledCost / deltaBasic : 0;
+
+        // --- Render Main ---
+        document.getElementById('resTotalPension').innerText = formatCurrency(totalPension);
+        document.getElementById('resBasic').innerText = formatCurrency(basicPension);
+        document.getElementById('resPersonal').innerText = formatCurrency(personalPension);
+        
+        document.getElementById('resTotalCost').innerText = formatCurrency(totalFutureCost);
+        
+        // Render Cost Breakdown
+        document.getElementById('resCostPersonal').innerText = formatCurrency(totalCostPersonal);
+        document.getElementById('resCostPool').innerText = formatCurrency(totalCostPool);
+        document.getElementById('resCostMedPersonal').innerText = formatCurrency(totalCostMedPersonal);
+        document.getElementById('resCostMedPool').innerText = formatCurrency(totalCostMedPool);
+
+        // Render Bar
+        if (totalFutureCost > 0) {
+            const pPersonal = (totalCostPersonal / totalFutureCost) * 100;
+            const pPool = (totalCostPool / totalFutureCost) * 100;
+            const pMedP = (totalCostMedPersonal / totalFutureCost) * 100;
+            const pMedPool = (totalCostMedPool / totalFutureCost) * 100;
+            
+            document.getElementById('barPersonal').style.width = pPersonal + '%';
+            document.getElementById('barPool').style.width = pPool + '%';
+            document.getElementById('barMedPersonal').style.width = pMedP + '%';
+            document.getElementById('barMedPool').style.width = pMedPool + '%';
+        } else {
+             document.getElementById('barPersonal').style.width = '0%';
+             document.getElementById('barPool').style.width = '0%';
+             document.getElementById('barMedPersonal').style.width = '0%';
+             document.getElementById('barMedPool').style.width = '0%';
+        }
+        
+        // Marginal UI
+        document.getElementById('resMarginalIncrease').innerText = marginalIncrease.toFixed(2);
+        if (document.getElementById('resFutureIndex')) {
+            document.getElementById('resFutureIndex').innerText = futureIndex.toFixed(1);
+        }
+        document.getElementById('resMarginalRoiYears').innerText = (marginalRoiMonths/12).toFixed(1);
+
+        // Pooled ROI UI
+        document.getElementById('resBasicIncrease').innerText = deltaBasic.toFixed(2);
+        document.getElementById('resPooledRoiYears').innerText = (pooledRoiMonths/12).toFixed(1);
+
+        // Formulas Update
+        const isEarly = document.getElementById('earlyRetireToggle').checked;
+        document.getElementById('f_orig_age').innerText = personType === 'male' ? 60 : (personType === 'female_cadre' ? 55 : 50);
+        document.getElementById('f_new_age').innerText = (finalAge === (personType === 'male' ? 60 : (personType === 'female_cadre' ? 55 : 50))) ? "--" : finalAge.toFixed(2);
+        document.getElementById('f_choice').innerText = isEarly ? "原年龄弹性退休" : "法定延迟退休";
+        document.getElementById('f_divisor').innerText = divisor.toFixed(1);
+
+        document.getElementById('f_hist_idx').innerText = avgIndexInput.toFixed(2);
+        document.getElementById('f_hist_yrs').innerText = paidYearsNow.toFixed(1);
+        document.getElementById('f_fut_idx').innerText = futureIndex.toFixed(2);
+        document.getElementById('f_fut_yrs').innerText = calcPayYears.toFixed(1);
+        document.getElementById('f_total_yrs_denom').innerText = totalYears.toFixed(1);
+        document.getElementById('f_final_idx').innerText = weightedIndex.toFixed(4);
+
+        document.getElementById('f_index').innerText = weightedIndex.toFixed(4);
+        document.getElementById('f_total_years').innerText = totalYears.toFixed(2);
+        document.getElementById('f_basic_res').innerText = formatCurrency(basicPension);
+
+        document.getElementById('f_balance_now').innerText = formatCurrency(currentBalance);
+        document.getElementById('f_balance_future').innerText = formatCurrency(futureCredit);
+        document.getElementById('f_divisor_val').innerText = divisor.toFixed(1);
+        document.getElementById('f_personal_res').innerText = formatCurrency(personalPension);
+
+        if(window.MathJax) window.MathJax.typeset();
+    }
+
+    function formatCurrency(num) {
+        return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 }).format(num);
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
